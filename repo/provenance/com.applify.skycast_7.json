@@ -1,0 +1,10 @@
+{
+  "sourceRepository": "saurabhkundu1/skycast-weather",
+  "sourceTag": "Skycast-1.0.6",
+  "sourceCommit": "5ca6072733a750df96aa4280c360f91a8c2b91f2",
+  "releaseAsset": "skycast-1.0.6.apk",
+  "packageName": "com.applify.skycast",
+  "versionName": "1.0.6",
+  "versionCode": 7,
+  "apkSha256": "97cdab7b87382594334ebeeb81d0dee7761fd314b999c74eb6da2f0cd9125f72"
+}
