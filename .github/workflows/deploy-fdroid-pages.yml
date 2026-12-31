@@ -463,6 +463,7 @@ jobs:
               json.dump(config, config_file)
           PY
 
+          rm -f repo/*/en-US/icon_*.png
           "$FDROID_VENV/bin/fdroid" update --create-metadata
           test -s repo/index-v1.json
           test -s repo/index-v1.jar
