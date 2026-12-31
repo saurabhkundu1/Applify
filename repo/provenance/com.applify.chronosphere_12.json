@@ -1,0 +1,10 @@
+{
+  "sourceRepository": "saurabhkundu1/chronosphere-time-app",
+  "sourceTag": "v1.8.3",
+  "sourceCommit": "92a2e792913efa9ce7d27ef7d2e67ad1f3fd42f6",
+  "releaseAsset": "ChronoSphere-1.8.3.apk",
+  "packageName": "com.applify.chronosphere",
+  "versionName": "1.8.3",
+  "versionCode": 12,
+  "apkSha256": "054c5db64ef0f0e5c8fcc3fb412d66e5c03c4025d53b3c54ac05b2adeb2e8cab"
+}
