@@ -538,8 +538,8 @@ jobs:
       - name: Prepare repository update patch
         run: |
           set -euo pipefail
-          git add -N -- metadata repo status icons index* entry*
-          git diff --binary --full-index HEAD -- metadata/ repo/ status/ icons/ index* entry* > generated.patch
+          git add -N -- metadata repo icons index* entry*
+          git diff --binary --full-index HEAD -- metadata/ repo/ icons/ index* entry* > generated.patch
 
       - name: Stage public Pages files
         run: |
@@ -620,7 +620,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config http.postBuffer 524288000
-          git add metadata/ repo/ status/ icons/ index* entry*
+          git add metadata/ repo/ icons/ index* entry*
           if ! git diff --cached --quiet; then
             git commit -m "auto: import and publish release"
             git pull --rebase origin main
