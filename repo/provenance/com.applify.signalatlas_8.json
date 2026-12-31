@@ -1,0 +1,10 @@
+{
+  "sourceRepository": "saurabhkundu1/signal-logger",
+  "sourceTag": "v1.4.3",
+  "sourceCommit": "e6d054e08afd2cd1ba945d3dc4711e23ac6c0479",
+  "releaseAsset": "Signal-Atlas-1.4.3.apk",
+  "packageName": "com.applify.signalatlas",
+  "versionName": "1.4.3",
+  "versionCode": 8,
+  "apkSha256": "e276b45e74db6f71f4a8c49296d858eafde68fab1fb2010f04b88004d2d27e4a"
+}
