@@ -31,8 +31,8 @@
 | **Skycast** | `com.applify.skycast` | `1.0.5` | Modern weather app with responsive adaptive layout, Outdoor Comfort & Activity Insights, Feels-Like & Wind metrics, and Open-Meteo visualization. | [Source](https://github.com/saurabhkundu1/skycast-weather) |
 | **ChronoSphere** | `com.applify.chronosphere` | `1.8.2` | World clock with interactive time travel scrubbing (-12h to +12h), Day ☀️ / Night 🌙 city badges, meeting planner, edge-to-edge layout, and home-screen widget. | [Source](https://github.com/saurabhkundu1/chronosphere-time-app) |
 | **Signal Atlas** | `com.applify.signalatlas` | `1.4.2` | Private cellular signal logger with real-time reception health badge, network technology analytics (% 5G, % 4G), and OpenStreetMap export. | [Source](https://github.com/saurabhkundu1/signal-logger) |
-| **Siprise** | `com.applify.watertracker` | `1.5.2` | Material 3 daily hydration tracker with customizable reminder schedules, 6 color themes, ml/fl oz units, goal celebrations, home-screen widget, and TalkBack accessibility. | [Source](https://github.com/saurabhkundu1/siprise-android) |
-| **AdLoop** | `com.adloop.app` | `0.1.1` | Vertical video reward ads feed with session campaigns, smart pacing status indicator, reward credits tracking, and interactive pacing dialog. | [Source](https://github.com/saurabhkundu1/adloop-ads) |
+| **Siprise** | `com.applify.siprise` | `1.5.2` | Material 3 daily hydration tracker with customizable reminder schedules, 6 color themes, ml/fl oz units, goal celebrations, home-screen widget, and TalkBack accessibility. | [Source](https://github.com/saurabhkundu1/siprise-android) |
+| **AdLoop** | `com.applify.adloop` | `0.1.1` | Vertical video reward ads feed with session campaigns, smart pacing status indicator, reward credits tracking, and interactive pacing dialog. | [Source](https://github.com/saurabhkundu1/adloop-ads) |
 
 ---
 

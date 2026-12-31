@@ -1,6 +1,8 @@
 Categories:
   - Money
   - Entertainment
+AntiFeatures:
+  - Ads
 License: MIT
 WebSite: "https://github.com/saurabhkundu1/adloop-ads"
 SourceCode: "https://github.com/saurabhkundu1/adloop-ads"

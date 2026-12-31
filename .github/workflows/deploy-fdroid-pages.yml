@@ -12,7 +12,7 @@ on:
         required: false
         type: string
       package_name:
-        description: 'Package name (e.g. com.applify.watertracker)'
+        description: 'Package name (e.g. com.applify.siprise)'
         required: false
         type: string
       version:
@@ -104,6 +104,7 @@ jobs:
           EXPECTED_SIGNER_SHA256: 41941F5086C0F8EF03C58DFB1B148F4244258362EC2DA51F1348C10E8DDEDE1F
           EXPECTED_SKYCAST_SIGNER_SHA256: 8873C9944377ED68DCDB98C5F1FDCCE10B4BD8359DA0271CC33931DF58EE97E7
           EXPECTED_WATERTRACKER_SIGNER_SHA256: ${{ vars.EXPECTED_WATERTRACKER_SIGNER_SHA256 }}
+          EXPECTED_ADLOOP_SIGNER_SHA256: ${{ vars.EXPECTED_ADLOOP_SIGNER_SHA256 }}
         run: |
           set -euo pipefail
 
@@ -125,7 +126,7 @@ jobs:
               ;;
             *)
               case "${SOURCE_REPO}:${PACKAGE_NAME}" in
-                saurabhkundu1/chronosphere-time-app:com.applify.chronosphere|saurabhkundu1/signal-logger:com.applify.signalatlas|saurabhkundu1/siprise-android:com.applify.watertracker|saurabhkundu1/adloop-ads:com.adloop.app) ;;
+                saurabhkundu1/chronosphere-time-app:com.applify.chronosphere|saurabhkundu1/signal-logger:com.applify.signalatlas|saurabhkundu1/siprise-android:com.applify.siprise|saurabhkundu1/adloop-ads:com.applify.adloop) ;;
                 *) echo "Unsupported source repository/package pair" >&2; exit 1 ;;
               esac
               ;;
@@ -149,6 +150,7 @@ jobs:
           [[ "$SIGNER_COUNT" == "1" ]] || { echo "APK must have exactly one signing certificate" >&2; exit 1; }
           ACTUAL_APP_FINGERPRINT="$(awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}' "$SIGNATURE_REPORT" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           [[ "$ACTUAL_APP_FINGERPRINT" != "DE62E0D386DB9B6FC616ADF6573F458AAC8D04F873007C73B8585FBEF0960255" ]] || { echo "APK uses the exposed signing certificate" >&2; exit 1; }
+          [[ "$ACTUAL_APP_FINGERPRINT" != "A48D0EF850AD89A9770BD3FBE523A241312BA4C4B599CE49CE8D4B4BD2A0C23F" ]] || { echo "APK uses the public Android Debug signing certificate" >&2; exit 1; }
           if [[ "$PACKAGE_NAME" == "com.applify.securepass" ]]; then
             EXPECTED_APP_FINGERPRINT="${EXPECTED_SIGNER_SHA256^^}"
           elif [[ "$PACKAGE_NAME" == "com.applify.skycast" ]]; then
@@ -156,34 +158,18 @@ jobs:
           else
             case "$PACKAGE_NAME" in
             com.applify.chronosphere)
-              case "$ACTUAL_APP_FINGERPRINT" in
-                DD3A1F33BF5EEEA8207CDDD09E7682138AF88790BC78E0CD079C7C7C9F976DEE|81518454D887A5972BF9DC49DBB940DCAD1B75660D18F668729983DCF68EA958)
-                  EXPECTED_APP_FINGERPRINT="$ACTUAL_APP_FINGERPRINT"
-                  ;;
-                *)
-                  EXPECTED_APP_FINGERPRINT="81518454D887A5972BF9DC49DBB940DCAD1B75660D18F668729983DCF68EA958"
-                  ;;
-              esac
+              EXPECTED_APP_FINGERPRINT="81518454D887A5972BF9DC49DBB940DCAD1B75660D18F668729983DCF68EA958"
               ;;
             com.applify.signalatlas)
-              case "$ACTUAL_APP_FINGERPRINT" in
-                0E56825E6EC1680BA0D6037B5B2E0D9E27C22CC444CF9BC89E0E6FECB686D14E|342C35A742AFF0ED4EADA12E23E70D2CFE06053EFE6B3B097A3AB1E43A22402E)
-                  EXPECTED_APP_FINGERPRINT="$ACTUAL_APP_FINGERPRINT"
-                  ;;
-                *)
-                  EXPECTED_APP_FINGERPRINT="342C35A742AFF0ED4EADA12E23E70D2CFE06053EFE6B3B097A3AB1E43A22402E"
-                  ;;
-              esac
+              EXPECTED_APP_FINGERPRINT="342C35A742AFF0ED4EADA12E23E70D2CFE06053EFE6B3B097A3AB1E43A22402E"
               ;;
-            com.applify.watertracker)
-              if [[ -n "${EXPECTED_WATERTRACKER_SIGNER_SHA256:-}" ]]; then
-                EXPECTED_APP_FINGERPRINT="${EXPECTED_WATERTRACKER_SIGNER_SHA256^^}"
-              else
-                EXPECTED_APP_FINGERPRINT="$ACTUAL_APP_FINGERPRINT"
-              fi
+            com.applify.siprise)
+              : "${EXPECTED_WATERTRACKER_SIGNER_SHA256:?EXPECTED_WATERTRACKER_SIGNER_SHA256 is unset; refusing self-attestation}"
+              EXPECTED_APP_FINGERPRINT="${EXPECTED_WATERTRACKER_SIGNER_SHA256^^}"
               ;;
-            com.adloop.app)
-              EXPECTED_APP_FINGERPRINT="$ACTUAL_APP_FINGERPRINT"
+            com.applify.adloop)
+              : "${EXPECTED_ADLOOP_SIGNER_SHA256:?EXPECTED_ADLOOP_SIGNER_SHA256 is unset; refusing self-attestation}"
+              EXPECTED_APP_FINGERPRINT="${EXPECTED_ADLOOP_SIGNER_SHA256^^}"
               ;;
             *) echo "No signing identity is pinned for $PACKAGE_NAME" >&2; exit 1 ;;
             esac
@@ -192,13 +178,27 @@ jobs:
           echo "APK signing certificate fingerprint verified for $PACKAGE_NAME"
 
           BADGING="$(aapt dump badging "$TMP_APK")"
+          if grep -q "application-debuggable" <<<"$BADGING"; then
+            echo "Rejected debuggable APK: $TMP_APK" >&2
+            exit 1
+          fi
+          MANIFEST_TREE="$(aapt dump xmltree "$TMP_APK" AndroidManifest.xml)"
+          if grep -Eq "android:debuggable\(0x[0-9a-f]+\)=\(type 0x12\)0xffffffff" <<<"$MANIFEST_TREE"; then
+            echo "Rejected android:debuggable=true in $TMP_APK" >&2
+            exit 1
+          fi
+          if grep -Eq "android:usesCleartextTraffic\(0x[0-9a-f]+\)=\(type 0x12\)0xffffffff" <<<"$MANIFEST_TREE"; then
+            echo "Rejected android:usesCleartextTraffic=true in $TMP_APK" >&2
+            exit 1
+          fi
+          zipalign -c -P 16 4 "$TMP_APK"
           ACTUAL_PKG="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$BADGING")"
           ACTUAL_VER_CODE="$(sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p" <<<"$BADGING")"
           ACTUAL_VER_NAME="$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" <<<"$BADGING")"
           [[ "$ACTUAL_PKG" == "$PACKAGE_NAME" ]] || { echo "APK package ID does not match payload" >&2; exit 1; }
           [[ "$ACTUAL_VER_CODE" == "$VERSION_CODE" ]] || { echo "APK version code does not match payload" >&2; exit 1; }
           [[ "$ACTUAL_VER_NAME" == "$VERSION_NAME" ]] || { echo "APK version name does not match payload" >&2; exit 1; }
-          if [[ "$PACKAGE_NAME" == "com.applify.watertracker" ]]; then
+          if [[ "$PACKAGE_NAME" == "com.applify.siprise" ]]; then
             ACTUAL_MIN_SDK="$(sed -n "s/^sdkVersion:'\([^']*\)'.*/\1/p" <<<"$BADGING")"
             [[ "$ACTUAL_MIN_SDK" =~ ^[0-9]+$ && "$ACTUAL_MIN_SDK" -ge 33 ]] || { echo "Siprise must support Android 13 (API 33) or newer" >&2; exit 1; }
             ! grep -q 'android.permission.INTERNET' <<<"$BADGING" || { echo "Siprise APK must not request internet access" >&2; exit 1; }
@@ -266,8 +266,8 @@ jobs:
           CurrentVersionCode: 2
           EOF
           fi
-          if [ ! -f metadata/com.applify.watertracker.yml ]; then
-            cat > metadata/com.applify.watertracker.yml <<'EOF'
+          if [ ! -f metadata/com.applify.siprise.yml ]; then
+            cat > metadata/com.applify.siprise.yml <<'EOF'
           Categories:
             - Sports & Health
           License: Apache-2.0
@@ -293,7 +293,7 @@ jobs:
         run: |
           set -euo pipefail
             case "$SOURCE_REPO:$PACKAGE_NAME" in
-            saurabhkundu1/secure-password-manager:com.applify.securepass|saurabhkundu1/skycast-weather:com.applify.skycast|saurabhkundu1/siprise-android:com.applify.watertracker|saurabhkundu1/chronosphere-time-app:com.applify.chronosphere|saurabhkundu1/signal-logger:com.applify.signalatlas|saurabhkundu1/adloop-ads:com.adloop.app) ;;
+            saurabhkundu1/secure-password-manager:com.applify.securepass|saurabhkundu1/skycast-weather:com.applify.skycast|saurabhkundu1/siprise-android:com.applify.siprise|saurabhkundu1/chronosphere-time-app:com.applify.chronosphere|saurabhkundu1/signal-logger:com.applify.signalatlas|saurabhkundu1/adloop-ads:com.applify.adloop) ;;
             *) exit 0 ;;
           esac
           for directory in repo archive; do
@@ -325,8 +325,8 @@ jobs:
               "com.applify.skycast",
               "com.applify.chronosphere",
               "com.applify.signalatlas",
-              "com.applify.watertracker",
-              "com.adloop.app",
+              "com.applify.siprise",
+              "com.applify.adloop",
           }
           apk_paths = sorted(Path("repo").glob("*.apk"))
           if not apk_paths:
@@ -414,6 +414,7 @@ jobs:
           EXPECTED_SIGNER_SHA256: 41941F5086C0F8EF03C58DFB1B148F4244258362EC2DA51F1348C10E8DDEDE1F
           EXPECTED_SKYCAST_SIGNER_SHA256: 8873C9944377ED68DCDB98C5F1FDCCE10B4BD8359DA0271CC33931DF58EE97E7
           EXPECTED_WATERTRACKER_SIGNER_SHA256: ${{ vars.EXPECTED_WATERTRACKER_SIGNER_SHA256 }}
+          EXPECTED_ADLOOP_SIGNER_SHA256: ${{ vars.EXPECTED_ADLOOP_SIGNER_SHA256 }}
         run: |
           set -euo pipefail
           umask 077
@@ -422,7 +423,7 @@ jobs:
           : "${KEY_PASS:?KEY_PASS secret is required}"
           [[ "$EXPECTED_REPO_SIGNER_SHA256" =~ ^[A-Fa-f0-9]{64}$ ]] || { echo "New repository signer fingerprint is not configured" >&2; exit 1; }
           [[ "${EXPECTED_REPO_SIGNER_SHA256^^}" != "DE62E0D386DB9B6FC616ADF6573F458AAC8D04F873007C73B8585FBEF0960255" ]] || { echo "Compromised repository signer is not allowed" >&2; exit 1; }
-          for app_fingerprint in "${EXPECTED_SIGNER_SHA256:-}" "${EXPECTED_SKYCAST_SIGNER_SHA256:-}" "${EXPECTED_WATERTRACKER_SIGNER_SHA256:-}" "81518454D887A5972BF9DC49DBB940DCAD1B75660D18F668729983DCF68EA958" "342C35A742AFF0ED4EADA12E23E70D2CFE06053EFE6B3B097A3AB1E43A22402E"; do
+          for app_fingerprint in "${EXPECTED_SIGNER_SHA256:-}" "${EXPECTED_SKYCAST_SIGNER_SHA256:-}" "${EXPECTED_WATERTRACKER_SIGNER_SHA256:-}" "${EXPECTED_ADLOOP_SIGNER_SHA256:-}" "81518454D887A5972BF9DC49DBB940DCAD1B75660D18F668729983DCF68EA958" "342C35A742AFF0ED4EADA12E23E70D2CFE06053EFE6B3B097A3AB1E43A22402E"; do
             [[ -z "$app_fingerprint" || "${app_fingerprint^^}" != "${EXPECTED_REPO_SIGNER_SHA256^^}" ]] || { echo "Repository and app signing keys must be separate" >&2; exit 1; }
           done
           if [[ -n "${EXPECTED_SIGNER_SHA256:-}" && -n "${EXPECTED_SKYCAST_SIGNER_SHA256:-}" && "${EXPECTED_SIGNER_SHA256^^}" == "${EXPECTED_SKYCAST_SIGNER_SHA256^^}" ]]; then
@@ -430,27 +431,30 @@ jobs:
             exit 1
           fi
 
-          cleanup() { rm -f keystore.jks config.yml; }
+          KEYSTORE_PATH="$RUNNER_TEMP/keystore.jks"
+          cleanup() { rm -f "$KEYSTORE_PATH" config.yml; }
           trap cleanup EXIT
-          printf '%s' "$REPO_KEYSTORE_BASE64" | base64 --decode > keystore.jks
-          test -s keystore.jks
+          printf '%s' "$REPO_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
 
+          REPO_KEY_ALIAS="${REPO_KEY_ALIAS:-securepass}"
           EXPECTED_FINGERPRINT="${EXPECTED_REPO_SIGNER_SHA256^^}"
-          ACTUAL_FINGERPRINT="$(keytool -list -v -keystore keystore.jks -storepass "$KEYSTORE_PASS" -alias securepass 2>/dev/null \
+          ACTUAL_FINGERPRINT="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass:env KEYSTORE_PASS -alias "$REPO_KEY_ALIAS" 2>/dev/null \
             | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           test -n "$ACTUAL_FINGERPRINT"
           [[ "$ACTUAL_FINGERPRINT" == "$EXPECTED_FINGERPRINT" ]] || { echo "Repository keystore fingerprint mismatch" >&2; exit 1; }
 
           install -m 600 /dev/null config.yml
-          python - <<'PY'
+          KEYSTORE_PATH="$KEYSTORE_PATH" REPO_KEY_ALIAS="$REPO_KEY_ALIAS" python - <<'PY'
           import json, os
           config = {
               "repo_name": "Applify",
               "repo_icon": "icon.png",
               "repo_description": "Applify Official F-Droid Repository",
               "repo_url": "https://saurabhkundu1.github.io/Applify/repo",
-              "keystore": "keystore.jks",
-              "repo_keyalias": "securepass",
+              "keystore": os.environ["KEYSTORE_PATH"],
+              "repo_keyalias": os.environ["REPO_KEY_ALIAS"],
               "keystorepass": os.environ["KEYSTORE_PASS"],
               "keypass": os.environ["KEY_PASS"],
           }
@@ -546,6 +550,7 @@ jobs:
             --exclude='/.github/' \
             --exclude='/.gitignore' \
             --exclude='/.idea/' \
+            --exclude='/archive/' \
             --exclude='/metadata/' \
             --exclude='/tmp/' \
             --exclude='/tmp_check/' \
@@ -555,6 +560,24 @@ jobs:
             --exclude='/config.yml' \
             --exclude='/keystore.jks' \
             ./ pages_site/
+
+      - name: Verify every icon path in repo/index-v2.json exists on disk
+        run: |
+          python3 - << 'PY'
+          import json, pathlib, sys
+          repo = pathlib.Path("repo")
+          data = json.loads((repo / "index-v2.json").read_text(encoding="utf-8"))
+          missing = []
+          for pkg, entry in data.get("packages", {}).items():
+              icons = entry.get("metadata", {}).get("icon", {})
+              for locale, meta in icons.items():
+                  name = (meta.get("name") or "").lstrip("/")
+                  if name and not (repo / name).is_file():
+                      missing.append(f"{pkg} ({locale}): {name}")
+          if missing:
+              print("Missing icons referenced in repo/index-v2.json:\n" + "\n".join(missing), file=sys.stderr)
+              sys.exit(1)
+          PY
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
@@ -600,7 +623,7 @@ jobs:
           git add metadata/ repo/ status/ icons/ index* entry*
           if ! git diff --cached --quiet; then
             git commit -m "auto: import and publish release"
-            git pull --rebase origin main || true
+            git pull --rebase origin main
             git push origin HEAD:main
           fi
 

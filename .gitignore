@@ -3,6 +3,8 @@
 
 # F-Droid server cache and scratch output
 /tmp/
+/status/
+/repo/status/
 /tmp_check/
 /pages_site/
 /generated.patch

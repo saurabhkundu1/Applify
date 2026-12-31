@@ -1,1 +1,1 @@
-Offline, high-security encrypted password manager with biometrics and dynamic themes.
+Offline encrypted password and TOTP vault with biometric unlock and autofill
