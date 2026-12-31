@@ -88,12 +88,11 @@ jobs:
           command -v unzip
           ZIPALIGN_BIN="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -maxdepth 2 -type f -name zipalign 2>/dev/null | sort -V | tail -n 1 || true)"
           if [ -n "$ZIPALIGN_BIN" ]; then
-            echo "$(dirname "$ZIPALIGN_BIN")" >> "$GITHUB_PATH"
-            "$ZIPALIGN_BIN" --help 2>&1 | grep -q -- '-P ' || true
+            echo "ZIPALIGN_BIN=$ZIPALIGN_BIN" >> "$GITHUB_ENV"
             echo "Using Android SDK zipalign: $ZIPALIGN_BIN"
           else
             sudo apt-get install -y zipalign
-            command -v zipalign
+            echo "ZIPALIGN_BIN=$(command -v zipalign)" >> "$GITHUB_ENV"
           fi
 
       - name: Validate and import release APK
@@ -155,8 +154,12 @@ jobs:
           zip -T "$TMP_APK" >/dev/null
           SIGNATURE_REPORT="$RUNNER_TEMP/apksigner-report.txt"
           apksigner verify --verbose --print-certs "$TMP_APK" > "$SIGNATURE_REPORT"
-          SIGNER_COUNT="$(grep -Ec '^Signer #[0-9]+:?[[:space:]]+certificate SHA-256 digest:' "$SIGNATURE_REPORT" || true)"
-          [[ "$SIGNER_COUNT" == "1" ]] || { echo "APK must have exactly one signing certificate" >&2; exit 1; }
+          SIGNER_COUNT="$(grep -Ec '^Signer #[0-9]+.*certificate SHA-256 digest:' "$SIGNATURE_REPORT" || true)"
+          if [[ "$SIGNER_COUNT" != "1" ]]; then
+            cat "$SIGNATURE_REPORT" >&2
+            echo "APK must have exactly one signing certificate (found: $SIGNER_COUNT)" >&2
+            exit 1
+          fi
           ACTUAL_APP_FINGERPRINT="$(awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}' "$SIGNATURE_REPORT" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           [[ "$ACTUAL_APP_FINGERPRINT" != "DE62E0D386DB9B6FC616ADF6573F458AAC8D04F873007C73B8585FBEF0960255" ]] || { echo "APK uses the exposed signing certificate" >&2; exit 1; }
           [[ "$ACTUAL_APP_FINGERPRINT" != "A48D0EF850AD89A9770BD3FBE523A241312BA4C4B599CE49CE8D4B4BD2A0C23F" ]] || { echo "APK uses the public Android Debug signing certificate" >&2; exit 1; }
@@ -200,7 +203,7 @@ jobs:
             echo "Rejected android:usesCleartextTraffic=true in $TMP_APK" >&2
             exit 1
           fi
-          zipalign -c -P 16 4 "$TMP_APK"
+          "${ZIPALIGN_BIN:-zipalign}" -c -P 16 4 "$TMP_APK"
           ACTUAL_PKG="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$BADGING")"
           ACTUAL_VER_CODE="$(sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p" <<<"$BADGING")"
           ACTUAL_VER_NAME="$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" <<<"$BADGING")"
