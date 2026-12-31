@@ -1,0 +1,10 @@
+{
+  "sourceRepository": "saurabhkundu1/secure-password-manager",
+  "sourceTag": "v1.5.3",
+  "sourceCommit": "c46d009ff5fb8ff4dc3b8304e9cfbd5ac34a2c77",
+  "releaseAsset": "SecurePass-v1.5.3-signed.apk",
+  "packageName": "com.applify.securepass",
+  "versionName": "1.5.3",
+  "versionCode": 9,
+  "apkSha256": "3370aa8da8c53769e66732489b38caaf50f708b59be510f90fd976f943511e6f"
+}
